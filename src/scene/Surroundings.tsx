@@ -1,16 +1,34 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { Environment, Lightformer } from '@react-three/drei';
-import { BackSide, MeshStandardMaterial, ShaderMaterial, type InstancedMesh, type Mesh } from 'three';
+import {
+  BackSide,
+  Color,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  ShaderMaterial,
+  Vector3,
+  type DirectionalLight,
+  type FogExp2,
+  type HemisphereLight,
+  type InstancedMesh,
+  type Mesh,
+} from 'three';
 import { writeInstances, type InstanceTransform } from './instancing';
 import { ambient } from './ambient';
+import { eased } from './daylight';
 import { ROADS, ROAD_HALF_WIDTH, ROAD_LENGTH, Traffic } from './Traffic';
 
 /** Dusk haze colour. The sky's horizon uses the same colour, so distant towers dissolve into it rather than cutting out. */
 export const HORIZON = '#6a5650';
+/** Daytime haze: pale, cool blue-grey. */
+const HORIZON_DAY = '#bfccd9';
+
+/** The live horizon colour, shared by the sky, the haze ring and the fog so they always match. */
+const horizon = new Color(HORIZON);
 
 /** Gradient dome with a drifting cloud deck, drawn in one pass and centred on the camera. */
-const skyUniforms = { uTime: { value: 0 } };
+const skyUniforms = { uTime: { value: 0 }, uDay: { value: 0 }, uHorizon: { value: horizon } };
 const skyMaterial = new ShaderMaterial({
   side: BackSide,
   depthWrite: false,
@@ -25,6 +43,8 @@ const skyMaterial = new ShaderMaterial({
     }`,
   fragmentShader: /* glsl */ `
     uniform float uTime;
+    uniform float uDay;
+    uniform vec3 uHorizon;
     varying vec3 vDir;
 
     float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -42,17 +62,17 @@ const skyMaterial = new ShaderMaterial({
     void main() {
       vec3 dir = normalize(vDir);
       float h = dir.y;
-      vec3 zenith = vec3(0.010, 0.016, 0.040);
-      vec3 upper = vec3(0.035, 0.050, 0.100);
-      vec3 horizon = vec3(0.146, 0.093, 0.081); // = HORIZON in linear space
-      vec3 below = vec3(0.012, 0.012, 0.016);
+      vec3 zenith = mix(vec3(0.010, 0.016, 0.040), vec3(0.070, 0.150, 0.400), uDay);
+      vec3 upper = mix(vec3(0.035, 0.050, 0.100), vec3(0.200, 0.340, 0.600), uDay);
+      vec3 horizon = uHorizon;
+      vec3 below = mix(vec3(0.012, 0.012, 0.016), vec3(0.200, 0.220, 0.250), uDay);
       vec3 sky = mix(upper, zenith, smoothstep(0.2, 0.85, h));
       vec3 c = h > 0.0 ? mix(horizon, sky, smoothstep(0.0, 0.28, h)) : mix(horizon, below, smoothstep(0.08, 0.4, -h)); // stays hazy past the ground edge
 
-      // Low sun glow in the west, matching the key light.
-      vec3 sun = normalize(vec3(-0.85, 0.12, 0.5));
+      // Sun glow matching the key light: low and amber at dusk, higher and white by day.
+      vec3 sun = normalize(mix(vec3(-0.85, 0.12, 0.5), vec3(-0.6, 0.55, 0.4), uDay));
       float toSun = max(dot(dir, sun), 0.0);
-      c += vec3(0.30, 0.13, 0.05) * pow(toSun, 6.0) * smoothstep(-0.02, 0.1, h);
+      c += mix(vec3(0.30, 0.13, 0.05) * pow(toSun, 6.0), vec3(0.6, 0.55, 0.45) * pow(toSun, 40.0), uDay) * smoothstep(-0.02, 0.1, h);
 
       // Cloud deck: project the view ray onto a high plane, drift it slowly, thin it out toward the horizon.
       if (h > 0.0) {
@@ -60,7 +80,9 @@ const skyMaterial = new ShaderMaterial({
         float n = fbm(uv);
         float density = smoothstep(0.42, 0.75, n) * smoothstep(0.0, 0.18, h);
         float lit = pow(toSun, 2.0);
-        vec3 cloud = mix(vec3(0.06, 0.055, 0.075), vec3(0.36, 0.19, 0.11), lit);
+        vec3 duskCloud = mix(vec3(0.06, 0.055, 0.075), vec3(0.36, 0.19, 0.11), lit);
+        vec3 dayCloud = mix(vec3(0.50, 0.54, 0.60), vec3(0.92, 0.91, 0.89), 0.4 + 0.6 * lit);
+        vec3 cloud = mix(duskCloud, dayCloud, uDay);
         // Long streaks low on the horizon, like distant stratus.
         float streak = smoothstep(0.55, 0.8, fbm(vec2(uv.x * 0.35, uv.y * 3.0))) * smoothstep(0.22, 0.03, h);
         c = mix(c, cloud, clamp(density * 0.85 + streak * 0.35, 0.0, 1.0));
@@ -98,7 +120,7 @@ const hazeMaterial = new ShaderMaterial({
   transparent: true,
   depthWrite: false,
   fog: false,
-  uniforms: {},
+  uniforms: { uColor: { value: horizon } },
   vertexShader: /* glsl */ `
     varying float vY;
     void main() {
@@ -106,10 +128,11 @@ const hazeMaterial = new ShaderMaterial({
       gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
     }`,
   fragmentShader: /* glsl */ `
+    uniform vec3 uColor;
     varying float vY;
     void main() {
       float a = 0.62 * (1.0 - smoothstep(0.0, 1.0, vY));
-      gl_FragColor = vec4(vec3(0.146, 0.093, 0.081), a);
+      gl_FragColor = vec4(uColor, a);
       #include <colorspace_fragment>
     }`,
 });
@@ -181,6 +204,10 @@ for (let gx = -RANGE; gx <= RANGE; gx += GRID) {
   }
 }
 
+const cityUniforms = { uDay: { value: 0 } };
+const CITY_DUSK = new Color('#15171c');
+const CITY_DAY = new Color('#7b8088');
+
 /** Lit and unlit windows drawn procedurally from world position: no textures to load or licence. */
 function cityMaterial(): MeshStandardMaterial {
   const material = new MeshStandardMaterial({
@@ -189,6 +216,7 @@ function cityMaterial(): MeshStandardMaterial {
     metalness: 0.1,
   });
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.uDay = cityUniforms.uDay;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vCityPos;\nvarying vec3 vCityNormal;')
       .replace(
@@ -202,7 +230,10 @@ function cityMaterial(): MeshStandardMaterial {
         vCityNormal = normalize(mat3(cityModel) * normal);`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vCityPos;\nvarying vec3 vCityNormal;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform float uDay;\nvarying vec3 vCityPos;\nvarying vec3 vCityNormal;',
+      )
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
@@ -214,7 +245,9 @@ function cityMaterial(): MeshStandardMaterial {
         float rnd = fract(sin(dot(floor(cell), vec2(12.9898, 78.233)) + floor(vCityPos.x * 0.02) * 7.0) * 43758.5453);
         float lit = step(0.76, rnd) * step(3.0, vCityPos.y);
         vec3 warm = mix(vec3(1.0, 0.62, 0.32), vec3(0.85, 0.88, 1.0), step(0.95, rnd)) * (0.1 + (rnd - 0.76) * 0.9);
-        totalEmissiveRadiance += side * pane * (lit * warm + (1.0 - lit) * vec3(0.010, 0.014, 0.024));`,
+        // By day the lights read as dark glass.
+        totalEmissiveRadiance += (1.0 - uDay) * side * pane * (lit * warm + (1.0 - lit) * vec3(0.010, 0.014, 0.024));
+        diffuseColor.rgb *= 1.0 - uDay * side * pane * 0.55;`,
       );
   };
   return material;
@@ -227,6 +260,9 @@ function City() {
     if (ref.current) writeInstances(ref.current, buildings);
     return () => material.dispose();
   }, [material]);
+  useFrame(() => {
+    material.color.lerpColors(CITY_DUSK, CITY_DAY, cityUniforms.uDay.value);
+  });
 
   return (
     <instancedMesh ref={ref} args={[undefined, material, buildings.length]} raycast={() => null}>
@@ -256,6 +292,23 @@ for (const road of ROADS) {
   }
 }
 
+const lampMaterial = new MeshBasicMaterial({ color: '#ffc98f' });
+const groundMaterial = new MeshStandardMaterial({ color: '#1a1b1e', roughness: 1 });
+
+/** Colours and intensities at dusk (0) and by day (1), blended by the time-of-day value. */
+const TIMES = {
+  horizon: [new Color(HORIZON), new Color(HORIZON_DAY)],
+  hemiSky: [new Color('#8fa3c4'), new Color('#cfe0f5')],
+  hemiGround: [new Color('#1f1d1c'), new Color('#4d4a45')],
+  hemiIntensity: [0.55, 1.05],
+  sun: [new Color('#ffc896'), new Color('#fff4e6')],
+  sunIntensity: [1.4, 2.0],
+  sunPosition: [new Vector3(-160, 60, 90), new Vector3(-120, 170, 90)],
+  lamp: [new Color('#ffc98f'), new Color('#55585e')],
+  ground: [new Color('#1a1b1e'), new Color('#4a4d52')],
+} as const;
+const lerp = (pair: readonly [number, number], t: number) => pair[0] + (pair[1] - pair[0]) * t;
+
 function Streets() {
   const roadRef = useRef<InstancedMesh>(null);
   const lampRef = useRef<InstancedMesh>(null);
@@ -271,56 +324,117 @@ function Streets() {
       </instancedMesh>
       <instancedMesh ref={lampRef} args={[undefined, undefined, lamps.length]} raycast={() => null}>
         <sphereGeometry args={[0.3, 8, 6]} />
-        <meshBasicMaterial color="#ffc98f" />
+        <primitive object={lampMaterial} attach="material" />
       </instancedMesh>
     </>
   );
 }
 
 /** Sky, haze, city, streets with traffic, ground, and dusk lighting. Reflections come from a one-off generated environment. */
-export function Surroundings() {
+export function Surroundings({ day }: { day: boolean }) {
+  const fog = useThree((s) => s.scene.fog) as FogExp2 | null;
+  const hemi = useRef<HemisphereLight>(null);
+  const sun = useRef<DirectionalLight>(null);
+  const applied = useRef(-1);
+
+  // One place applies the time of day to everything outside the shaders' own uniforms.
+  useFrame(() => {
+    const t = eased();
+    if (t === applied.current) return;
+    applied.current = t;
+    horizon.lerpColors(...TIMES.horizon, t);
+    fog?.color.copy(horizon);
+    skyUniforms.uDay.value = t;
+    cityUniforms.uDay.value = t;
+    lampMaterial.color.lerpColors(...TIMES.lamp, t);
+    groundMaterial.color.lerpColors(...TIMES.ground, t);
+    if (hemi.current) {
+      hemi.current.color.lerpColors(...TIMES.hemiSky, t);
+      hemi.current.groundColor.lerpColors(...TIMES.hemiGround, t);
+      hemi.current.intensity = lerp(TIMES.hemiIntensity, t);
+    }
+    if (sun.current) {
+      sun.current.color.lerpColors(...TIMES.sun, t);
+      sun.current.intensity = lerp(TIMES.sunIntensity, t);
+      sun.current.position.lerpVectors(...TIMES.sunPosition, t);
+    }
+  }, -1);
+
   return (
     <>
       <fogExp2 attach="fog" args={[HORIZON, 0.0012]} />
       <Sky />
       <Haze />
-      <hemisphereLight args={['#8fa3c4', '#1f1d1c', 0.55]} />
-      <directionalLight position={[-160, 60, 90]} intensity={1.4} color="#ffc896" />
-      <Environment frames={1} resolution={128}>
-        {/* Dusk sky colour for reflections, with warm light low in the west. */}
-        <color attach="background" args={['#283247']} />
-        <Lightformer
-          form="rect"
-          intensity={2.2}
-          color="#ffb47a"
-          position={[-60, 4, 0]}
-          rotation-y={Math.PI / 2}
-          scale={[160, 12, 1]}
-        />
-        <Lightformer
-          form="rect"
-          intensity={0.6}
-          color="#6f86b0"
-          position={[0, 50, 0]}
-          rotation-x={Math.PI / 2}
-          scale={[200, 200, 1]}
-        />
-        <Lightformer
-          form="rect"
-          intensity={0.4}
-          color="#4a5878"
-          position={[60, 6, 0]}
-          rotation-y={-Math.PI / 2}
-          scale={[160, 12, 1]}
-        />
-      </Environment>
+      <hemisphereLight ref={hemi} args={['#8fa3c4', '#1f1d1c', 0.55]} />
+      <directionalLight ref={sun} position={[-160, 60, 90]} intensity={1.4} color="#ffc896" />
+      {/* Reflections are captured once per time of day; switching remounts and recaptures. */}
+      {day ? <DayEnvironment key="day" /> : <DuskEnvironment key="dusk" />}
       <City />
       <Streets />
       <Traffic />
       <mesh rotation-x={-Math.PI / 2} raycast={() => null}>
         <circleGeometry args={[1400, 48]} />
-        <meshStandardMaterial color="#1a1b1e" roughness={1} />
+        <primitive object={groundMaterial} attach="material" />
       </mesh>
     </>
+  );
+}
+
+/** Dusk sky colour for reflections, with warm light low in the west. */
+function DuskEnvironment() {
+  return (
+    <Environment frames={1} resolution={128}>
+      <color attach="background" args={['#283247']} />
+      <Lightformer
+        form="rect"
+        intensity={2.2}
+        color="#ffb47a"
+        position={[-60, 4, 0]}
+        rotation-y={Math.PI / 2}
+        scale={[160, 12, 1]}
+      />
+      <Lightformer
+        form="rect"
+        intensity={0.6}
+        color="#6f86b0"
+        position={[0, 50, 0]}
+        rotation-x={Math.PI / 2}
+        scale={[200, 200, 1]}
+      />
+      <Lightformer
+        form="rect"
+        intensity={0.4}
+        color="#4a5878"
+        position={[60, 6, 0]}
+        rotation-y={-Math.PI / 2}
+        scale={[160, 12, 1]}
+      />
+    </Environment>
+  );
+}
+
+/** Daylight reflections: a bright blue-grey sky dome with a white sun high in the west. */
+function DayEnvironment() {
+  return (
+    <Environment frames={1} resolution={128}>
+      <color attach="background" args={['#9fb4cc']} />
+      <Lightformer
+        form="rect"
+        intensity={1.6}
+        color="#ffffff"
+        position={[0, 50, 0]}
+        rotation-x={Math.PI / 2}
+        scale={[200, 200, 1]}
+      />
+      <Lightformer form="circle" intensity={6} color="#fff6e8" position={[-50, 40, 20]} scale={[14, 14, 1]} />
+      <Lightformer
+        form="rect"
+        intensity={0.6}
+        color="#c9d4df"
+        position={[60, 6, 0]}
+        rotation-y={-Math.PI / 2}
+        scale={[160, 12, 1]}
+      />
+    </Environment>
   );
 }

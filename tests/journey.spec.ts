@@ -78,7 +78,7 @@ test('reduced motion cuts straight into the room', async ({ browser }) => {
 });
 
 test('simplified view keeps the journey usable without 3D', async ({ page }) => {
-  await page.getByRole('button', { name: 'Simplified', exact: true }).click();
+  await page.getByRole('button', { name: 'Use the simplified view' }).click();
   await expect(page.locator('canvas')).toHaveCount(0);
   await page.getByRole('radio', { name: /Room 1208/ }).check();
   await page.getByRole('button', { name: 'Enter room 1208' }).click();
@@ -121,5 +121,22 @@ test('map controls have names, focus rings and touch-sized targets', async ({ pa
   }
   await page.getByRole('button', { name: 'Zoom in' }).focus();
   await page.keyboard.press('ArrowLeft'); // arrow keys still orbit from the control group
-  await expect(page.getByRole('button', { name: '3D', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Reset view' })).toBeVisible();
+});
+
+test('day and night switch blends the scene and is announced', async ({ page }) => {
+  const toggle = page.getByRole('switch', { name: 'Daytime' });
+  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  await page.getByRole('button', { name: 'Pause background motion' }).click(); // isolate the blend's own frames
+  const before = await frame(page);
+  await toggle.press('Space');
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('status')).toHaveText('Daytime.');
+  await page.waitForTimeout(800);
+  expect(await frame(page)).toBeGreaterThan(before + 3); // the crossfade animates rather than cutting
+
+  await page.getByRole('button', { name: 'Use the simplified view' }).click();
+  await expect(page.locator('canvas')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show the 3D view' }).click();
+  await expect(page.getByRole('switch', { name: 'Daytime' })).toHaveAttribute('aria-checked', 'true', { timeout: 30_000 });
 });

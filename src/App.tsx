@@ -5,7 +5,7 @@ import { sceneFor, shows3d, useApp, type AppState } from './state/appState';
 import { RoomList } from './ui/RoomList';
 import { RoomDetails } from './ui/RoomDetails';
 import { RoomPanel, WalkthroughPanel } from './ui/RoomPanel';
-import { ViewControls } from './ui/ViewControls';
+import { ViewControls, ViewModeButton } from './ui/ViewControls';
 import { LiveRegion } from './ui/LiveRegion';
 import { StaticTower } from './ui/StaticTower';
 
@@ -83,6 +83,9 @@ export function App() {
           )}
           {(state.stage === 'approach' || state.stage === 'entry') && <WalkthroughPanel />}
           {state.stage === 'room' && <RoomPanel />}
+          <div className="panel-footer">
+            <ViewModeButton />
+          </div>
         </aside>
       </main>
 

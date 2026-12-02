@@ -26,11 +26,21 @@ const ICONS: Record<string, ReactNode> = {
       <path d="M20 4v4h-4" />
     </>
   ),
+  // A house: back to the opening view (corner brackets read as fullscreen).
   reset: (
     <>
-      <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+      <path d="M4 11l8-7 8 7" />
+      <path d="M6 9.5V20h12V9.5" />
+      <path d="M10 20v-5h4v5" />
     </>
   ),
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    </>
+  ),
+  moon: <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />,
   pause: <path d="M9 5v14M15 5v14" />,
   play: <path d="M8 5l11 7-11 7z" />,
 };
@@ -136,25 +146,8 @@ export function ViewControls() {
           <button type="button" className="map-pill" onClick={() => dispatch({ type: 'setWebgl', status: 'pending' })}>
             Try the 3D view again
           </button>
-        ) : state.webgl !== 'unsupported' ? (
-          <div className="map-group map-group--row" role="group" aria-label="View mode">
-            <button
-              type="button"
-              className="map-segment"
-              aria-pressed={state.viewMode === '3d'}
-              onClick={() => state.viewMode !== '3d' && dispatch({ type: 'setViewMode', mode: '3d' })}
-            >
-              3D
-            </button>
-            <button
-              type="button"
-              className="map-segment"
-              aria-pressed={state.viewMode === 'static'}
-              onClick={() => state.viewMode !== 'static' && dispatch({ type: 'setViewMode', mode: 'static' })}
-            >
-              Simplified
-            </button>
-          </div>
+        ) : live3d ? (
+          <DaylightSwitch on={state.daylight} onChange={(on) => dispatch({ type: 'setDaylight', on })} />
         ) : null}
         {live3d && !reducedMotion && (
           <IconButton
@@ -165,5 +158,42 @@ export function ViewControls() {
         )}
       </div>
     </div>
+  );
+}
+
+/** Slide toggle between dusk and daylight. A real switch: Space or Enter toggles it, and its state is announced. */
+function DaylightSwitch({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label="Daytime"
+      data-tip="Daytime"
+      className="day-switch map-button"
+      onClick={() => onChange(!on)}
+    >
+      <span className="day-switch-track" aria-hidden="true">
+        <Icon name="moon" />
+        <Icon name="sun" />
+        <span className="day-switch-thumb" />
+      </span>
+    </button>
+  );
+}
+
+/** Switches between the 3D scene and the static, non-3D drawing. Lives in the panel, away from the scene tools. */
+export function ViewModeButton() {
+  const { state, dispatch } = useApp();
+  if (state.webgl === 'unsupported' || state.webgl === 'lost') return null;
+  const simplified = state.viewMode === 'static';
+  return (
+    <button
+      type="button"
+      className="button-quiet"
+      onClick={() => dispatch({ type: 'setViewMode', mode: simplified ? '3d' : 'static' })}
+    >
+      {simplified ? 'Show the 3D view' : 'Use the simplified view'}
+    </button>
   );
 }

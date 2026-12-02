@@ -1,8 +1,10 @@
 import { useLayoutEffect, useRef } from 'react';
-import { Color, type InstancedMesh } from 'three';
+import { useFrame } from '@react-three/fiber';
+import { Color, type InstancedMesh, type MeshBasicMaterial } from 'three';
 import { FLOORS, FLOOR_HEIGHT, GLAZING, ROOMS_PER_FLOOR, roomSlot } from '../data/building';
 import { ROOMS } from '../data/rooms';
 import { writeInstances, type InstanceTransform } from './instancing';
+import { eased } from './daylight';
 
 export const WINDOW_OFFSET = 0.04;
 
@@ -65,6 +67,11 @@ export function FacadeWindows() {
     fill(glassRef.current, reflective, tints);
     fill(litRef.current, lit, litColors);
   }, []);
+
+  // Room lights barely show in daylight: dim the lit panes toward dark glass.
+  useFrame(() => {
+    (litRef.current?.material as MeshBasicMaterial | undefined)?.color.setScalar(1 - 0.6 * eased());
+  });
 
   return (
     <>

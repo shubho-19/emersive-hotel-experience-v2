@@ -5,6 +5,7 @@ import { sceneFor, useApp } from '../state/appState';
 import { maxPixelRatio } from '../lib/webgl';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import { AmbientClock } from './ambient';
+import { DaylightBlend } from './daylight';
 import { fadeScene } from '../lib/fade';
 import { Surroundings } from './Surroundings';
 import { Tower } from './Tower';
@@ -55,7 +56,8 @@ export default function SceneCanvas() {
         }}
       >
         <AmbientClock active={state.motion && !reducedMotion} />
-        <Surroundings />
+        <DaylightBlend day={state.daylight} instant={reducedMotion} />
+        <Surroundings day={state.daylight} />
         {scene === 'exterior' ? (
           <>
             <Tower />

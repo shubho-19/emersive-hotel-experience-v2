@@ -1,0 +1,34 @@
+import { useEffect } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+
+/**
+ * Time of day as one number: 0 is dusk, 1 is full daylight. Scene parts read it each frame and blend
+ * their colours and intensities, so a single toggle crossfades the whole scene.
+ */
+export const daylight = { value: 0 };
+
+const BLEND_SECONDS = 1.4;
+
+/** Eases `daylight.value` toward the target, requesting frames only while the blend is moving. */
+export function DaylightBlend({ day, instant }: { day: boolean; instant: boolean }) {
+  const invalidate = useThree((s) => s.invalidate);
+  const target = day ? 1 : 0;
+
+  useEffect(() => {
+    if (instant) daylight.value = target;
+    invalidate();
+  }, [target, instant, invalidate]);
+
+  useFrame((_, delta) => {
+    const gap = target - daylight.value;
+    if (gap === 0) return;
+    const step = Math.min(delta, 0.1) / BLEND_SECONDS;
+    daylight.value = Math.abs(gap) <= step ? target : daylight.value + Math.sign(gap) * step;
+    invalidate();
+  }, -2);
+
+  return null;
+}
+
+/** Smooth 0..1 curve for the blend, so it starts and lands gently. */
+export const eased = () => daylight.value * daylight.value * (3 - 2 * daylight.value);

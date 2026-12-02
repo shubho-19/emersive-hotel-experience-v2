@@ -64,6 +64,8 @@ If the existing project direction is deliberately kept on Vite, retain Vite rath
 
 **Recorded stack decision (Phase 1, approved 2026-12-02):** Vite + strict TypeScript + React + React Three Fiber, with selective Drei imports (Drei `CameraControls` wraps camera-controls). No Next.js, Tailwind, or global store; app state is a React reducer + context. GSAP/ScrollTrigger is deferred to the scroll-intro phase. Façade assumption: 10 rooms per floor (`ROOMS_PER_FLOOR` in `src/data/building.ts`). Typography: system font stack.
 
+**Recorded decision (Phase 2, approved 2026-12-02):** The room walkthrough uses camera-controls transitions (time-boxed beats plus a fade cut through the glazing), not GSAP, so no animation dependency was added. One canvas mounts one scene at a time (`sceneFor` in `src/state/appState.tsx`), so only one camera controller exists. Room interiors, balconies and the surrounding city are procedural three.js geometry until licensed Blender GLB assets replace them. Playwright journey tests live in `tests/`.
+
 ### Experience, motion, performance, and access
 
 - Keep the interface minimal, premium, cinematic, and grounded in realistic architecture and interiors. Favor believable scale, material response, lighting, and considered composition over decorative effects.

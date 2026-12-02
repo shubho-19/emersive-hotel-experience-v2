@@ -3,14 +3,20 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import { Vector3 } from 'three';
 import { ROOMS, roomIndexOf, type VacantRoom } from '../data/rooms';
-import { roomSlot } from '../data/building';
+import { BALCONY_DEPTH, FLOOR_HEIGHT, GLAZING, roomSlot } from '../data/building';
 import { useApp } from '../state/appState';
-import { BAY_WIDTH, FLOOR_HEIGHT } from '../data/building';
-import { WINDOW_OFFSET } from './FacadeWindows';
+import { GLAZING_CENTRE_Y, WINDOW_OFFSET } from './FacadeWindows';
 
-/** The frame fills the bay opening between fins and slabs; the lit pane sits inset within it. */
-const FRAME_SIZE = [BAY_WIDTH - 0.5, FLOOR_HEIGHT - 0.4] as const;
-const PANE_SIZE = [FRAME_SIZE[0] - 1.4, FRAME_SIZE[1] - 1.2] as const;
+/** The frame is the full glazing; the lit pane sits inset within it so vacant rooms read by shape, not only colour. */
+const FRAME_SIZE = [GLAZING.width, GLAZING.height] as const;
+const EDGE = 0.22;
+/** Four outline bars as [width, height, x, y]. */
+const OUTLINE = [
+  [FRAME_SIZE[0], EDGE, 0, FRAME_SIZE[1] / 2 - EDGE / 2],
+  [FRAME_SIZE[0], EDGE, 0, -FRAME_SIZE[1] / 2 + EDGE / 2],
+  [EDGE, FRAME_SIZE[1], -FRAME_SIZE[0] / 2 + EDGE / 2, 0],
+  [EDGE, FRAME_SIZE[1], FRAME_SIZE[0] / 2 - EDGE / 2, 0],
+] as const;
 const toCamera = new Vector3();
 
 function VacantRoomMarker({ room }: { room: VacantRoom }) {
@@ -22,7 +28,7 @@ function VacantRoomMarker({ room }: { room: VacantRoom }) {
   const [nx, , nz] = slot.normal;
   const position: [number, number, number] = [
     slot.position[0] + nx * WINDOW_OFFSET,
-    slot.position[1],
+    (room.floor - 1) * FLOOR_HEIGHT + GLAZING_CENTRE_Y,
     slot.position[2] + nz * WINDOW_OFFSET,
   ];
 
@@ -58,16 +64,18 @@ function VacantRoomMarker({ room }: { room: VacantRoom }) {
       }}
       onPointerOut={() => setHovered(false)}
     >
-      {/* Frame: a shape cue so vacant rooms differ from occupied ones by more than colour. */}
+      {/* Warm interior glow behind the glass, inside a brass outline: a shape cue, not only colour. */}
       <mesh position-z={0.02}>
         <planeGeometry args={FRAME_SIZE} />
-        <meshBasicMaterial color={selected ? '#f4efe6' : hovered ? '#e2c48f' : '#c9a46a'} toneMapped={false} />
+        <meshBasicMaterial color="#e9b97a" toneMapped={false} />
       </mesh>
-      <mesh position-z={0.05}>
-        <planeGeometry args={PANE_SIZE} />
-        <meshBasicMaterial color="#ffd9a3" toneMapped={false} />
-      </mesh>
-      <Html position={[0, FRAME_SIZE[1] / 2 + 1.4, 0.3]} center zIndexRange={[10, 0]} aria-hidden="true">
+      {OUTLINE.map(([w, h, x, y], i) => (
+        <mesh key={i} position={[x, y, 0.06]}>
+          <planeGeometry args={[w, h]} />
+          <meshBasicMaterial color={selected ? '#fbf6ee' : hovered ? '#f0d3a2' : '#b98d4f'} toneMapped={false} />
+        </mesh>
+      ))}
+      <Html position={[0, FRAME_SIZE[1] / 2 + 0.5, BALCONY_DEPTH + 0.3]} center zIndexRange={[10, 0]} aria-hidden="true">
         <span ref={labelRef} className={selected ? 'tower-label is-selected' : 'tower-label'}>
           {room.id}
         </span>

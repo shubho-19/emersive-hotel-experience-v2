@@ -32,18 +32,30 @@ export function ViewControls() {
 
   return (
     <div className="view-controls">
-      {live3d && (
+      {live3d && state.stage === 'exterior' && (
         <div role="group" aria-label="3D view controls" aria-describedby="view-keys" onKeyDown={onKeyDown}>
-          <button type="button" onClick={camera((api) => api.rotate(-STEP, 0))}>Rotate left</button>
-          <button type="button" onClick={camera((api) => api.rotate(STEP, 0))}>Rotate right</button>
-          <button type="button" onClick={camera((api) => api.zoom(0.8))}>Zoom in</button>
-          <button type="button" onClick={camera((api) => api.zoom(1.25))}>Zoom out</button>
-          <button type="button" onClick={camera((api) => api.focusSelected())} disabled={!state.selectedRoomId}>
-            Show selected room
-          </button>
-          <button type="button" onClick={camera((api) => api.reset())}>Reset view</button>
+          <button type="button" aria-label="Rotate left" onClick={camera((api) => api.rotate(-STEP, 0))}>Left</button>
+          <button type="button" aria-label="Rotate right" onClick={camera((api) => api.rotate(STEP, 0))}>Right</button>
+          <button type="button" aria-label="Zoom in" onClick={camera((api) => api.zoom(0.8))}>In</button>
+          <button type="button" aria-label="Zoom out" onClick={camera((api) => api.zoom(1.25))}>Out</button>
+          {state.selectedRoomId && (
+            <button type="button" onClick={camera((api) => api.focusSelected())}>
+              Show room {state.selectedRoomId}
+            </button>
+          )}
+          <button type="button" onClick={camera((api) => api.reset())}>Reset</button>
           <p id="view-keys" className="visually-hidden">
             When a control has focus, arrow keys rotate and tilt, plus and minus zoom.
+          </p>
+        </div>
+      )}
+      {live3d && state.stage === 'room' && (
+        <div role="group" aria-label="Look around" aria-describedby="view-keys" onKeyDown={onKeyDown}>
+          <button type="button" onClick={camera((api) => api.rotate(-STEP, 0))}>Look left</button>
+          <button type="button" onClick={camera((api) => api.rotate(STEP, 0))}>Look right</button>
+          <button type="button" onClick={camera((api) => api.reset())}>Reset</button>
+          <p id="view-keys" className="visually-hidden">
+            When a control has focus, arrow keys look left, right, up and down.
           </p>
         </div>
       )}

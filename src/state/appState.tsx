@@ -4,10 +4,17 @@ import { ROOMS, describeRoom, getRoom, type RoomId } from '../data/rooms';
 export type WebglStatus = 'pending' | 'ready' | 'unsupported' | 'lost';
 export type ViewMode = '3d' | 'static';
 
+/**
+ * exterior: orbiting the tower.  approach: camera flies to the selected façade (exterior scene).
+ * entry: the room scene has loaded and the camera walks in.  room: free exploration.
+ */
+export type Stage = 'exterior' | 'approach' | 'entry' | 'room';
+export type RoomView = 'overview' | 'window' | 'balcony';
+
 export interface AppState {
-  /** Only the exterior exists in Phase 1; later stages extend this union. */
-  stage: 'exterior';
+  stage: Stage;
   selectedRoomId: RoomId | null;
+  roomView: RoomView;
   webgl: WebglStatus;
   viewMode: ViewMode;
   announcement: string;
@@ -15,15 +22,50 @@ export interface AppState {
 
 export type Action =
   | { type: 'selectRoom'; id: RoomId }
+  | { type: 'enterRoom'; skipMotion: boolean }
+  | { type: 'approachDone' }
+  | { type: 'entryDone' }
+  | { type: 'skipWalkthrough' }
+  | { type: 'exitRoom' }
+  | { type: 'setRoomView'; view: RoomView }
   | { type: 'setWebgl'; status: WebglStatus }
   | { type: 'setViewMode'; mode: ViewMode };
 
 const VACANT_IDS = new Set<string>(ROOMS.map((r) => r.id));
 
+const VIEW_NAMES: Record<RoomView, string> = { overview: 'Room view', window: 'Window view', balcony: 'Balcony view' };
+
+function arrived(state: AppState): AppState {
+  const room = state.selectedRoomId ? getRoom(state.selectedRoomId) : null;
+  return {
+    ...state,
+    stage: 'room',
+    roomView: 'overview',
+    announcement: room ? `Inside room ${room.id}, ${room.type}. Look around, or go to the window or balcony.` : '',
+  };
+}
+
 export function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
+    case 'enterRoom':
+      if (state.stage !== 'exterior' || !state.selectedRoomId) return state;
+      if (action.skipMotion) return arrived(state);
+      return { ...state, stage: 'approach', announcement: `Entering room ${state.selectedRoomId}.` };
+    case 'approachDone':
+      return state.stage === 'approach' ? { ...state, stage: 'entry' } : state;
+    case 'entryDone':
+    case 'skipWalkthrough':
+      return state.stage === 'approach' || state.stage === 'entry' ? arrived(state) : state;
+    case 'exitRoom':
+      return state.stage === 'exterior'
+        ? state
+        : { ...state, stage: 'exterior', announcement: 'Back at the tower view.' };
+    case 'setRoomView':
+      return state.stage === 'room' && state.roomView !== action.view
+        ? { ...state, roomView: action.view, announcement: `${VIEW_NAMES[action.view]}.` }
+        : state;
     case 'selectRoom': {
-      if (!VACANT_IDS.has(action.id) || state.selectedRoomId === action.id) return state;
+      if (state.stage !== 'exterior' || !VACANT_IDS.has(action.id) || state.selectedRoomId === action.id) return state;
       return {
         ...state,
         selectedRoomId: action.id,
@@ -36,11 +78,14 @@ export function reducer(state: AppState, action: Action): AppState {
         action.status === 'lost'
           ? 'The 3D view stopped. Showing the simplified view.'
           : state.announcement;
-      return { ...state, webgl: action.status, announcement };
+      const walking = state.stage === 'approach' || state.stage === 'entry';
+      const base = action.status === 'lost' && walking ? arrived(state) : state;
+      return { ...base, webgl: action.status, announcement };
     }
     case 'setViewMode':
       return {
-        ...state,
+        // No camera to walk in with: arrive straight away.
+        ...(action.mode === 'static' && (state.stage === 'approach' || state.stage === 'entry') ? arrived(state) : state),
         viewMode: action.mode,
         announcement: action.mode === 'static' ? 'Simplified view on.' : '3D view on.',
       };
@@ -67,6 +112,7 @@ export function AppProvider({ initialWebgl, children }: { initialWebgl: WebglSta
   const [state, dispatch] = useReducer(reducer, {
     stage: 'exterior',
     selectedRoomId: null,
+    roomView: 'overview',
     webgl: initialWebgl,
     viewMode: '3d',
     announcement: '',
@@ -84,4 +130,9 @@ export function useApp(): AppContextValue {
 /** The 3D view is shown only when WebGL works and the visitor has not chosen the simplified view. */
 export function shows3d(state: AppState): boolean {
   return state.viewMode === '3d' && (state.webgl === 'pending' || state.webgl === 'ready');
+}
+
+/** Which 3D scene is mounted. Only one scene, and so one camera controller, exists at a time. */
+export function sceneFor(stage: Stage): 'exterior' | 'room' {
+  return stage === 'exterior' || stage === 'approach' ? 'exterior' : 'room';
 }

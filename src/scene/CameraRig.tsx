@@ -1,36 +1,53 @@
 import { useEffect, useRef } from 'react';
 import { CameraControls, CameraControlsImpl } from '@react-three/drei';
-import { roomSlot, TOWER_HEIGHT } from '../data/building';
-import { getRoom, roomIndexOf } from '../data/rooms';
+import { BALCONY_DEPTH, FLOOR_HEIGHT, roomSlot, TOWER_HEIGHT } from '../data/building';
+import { getRoom, roomIndexOf, type RoomId } from '../data/rooms';
 import { useApp } from '../state/appState';
 import { useReducedMotion } from '../lib/useReducedMotion';
+import { beat, fadeScene } from '../lib/fade';
 
 const { ACTION } = CameraControlsImpl;
 
 /** Opening overview: three-quarter view of the front and east façades. */
 const HOME = { position: [150, 70, 215], target: [0, TOWER_HEIGHT * 0.48, 0] } as const;
-const ROOM_DISTANCE = 95;
+const MIN_ORBIT_DISTANCE = 20;
+
+/** Window centre, outward normal and façade-right vector for a room. */
+function facade(id: RoomId) {
+  const room = getRoom(id);
+  const { position, normal } = roomSlot(room.floor, roomIndexOf(id));
+  const [nx, , nz] = normal;
+  return { p: position, eye: (room.floor - 1) * FLOOR_HEIGHT + 1.6, nx, nz, rx: -nz, rz: nx };
+}
 
 /**
- * Phase 1's only camera controller. Later phases (scroll intro, walkthrough)
- * must disable these controls before taking the camera, and hand it back explicitly.
+ * The exterior's only camera controller. During the approach it disables user input and
+ * hands over by fading to black; the room scene's rig then owns the camera.
  */
 export function CameraRig() {
   const controlsRef = useRef<CameraControlsImpl>(null);
-  const { state, cameraApi } = useApp();
+  const { state, dispatch, cameraApi } = useApp();
   const reducedMotion = useReducedMotion();
   const smooth = !reducedMotion;
   const selectedRef = useRef(state.selectedRoomId);
   selectedRef.current = state.selectedRoomId;
 
+  /** An angled three-quarter view of the room's façade, so its balcony and neighbours read in context. */
   const focusSelected = (transition: boolean) => {
     const controls = controlsRef.current;
     const id = selectedRef.current;
-    if (!controls || !id) return;
-    const room = getRoom(id);
-    const { position: [px, py, pz], normal: [nx, , nz] } = roomSlot(room.floor, roomIndexOf(id));
+    if (!controls || !id) return Promise.resolve();
+    const { p, nx, nz, rx, rz } = facade(id);
     // Starting a new transition cancels any move already in progress.
-    void controls.setLookAt(px + nx * ROOM_DISTANCE, py + 10, pz + nz * ROOM_DISTANCE, px, py, pz, transition);
+    return controls.setLookAt(
+      p[0] + nx * 70 + rx * 28,
+      p[1] + 14,
+      p[2] + nz * 70 + rz * 28,
+      p[0],
+      p[1],
+      p[2],
+      transition,
+    );
   };
 
   // Initial framing, saved as the reset state.
@@ -39,13 +56,54 @@ export function CameraRig() {
     if (!controls) return;
     void controls.setLookAt(...HOME.position, ...HOME.target, false);
     controls.saveState();
-    if (selectedRef.current) focusSelected(false);
+    if (selectedRef.current) void focusSelected(false);
+    void fadeScene(0, 0); // returning from a room
   }, []);
 
   useEffect(() => {
-    focusSelected(smooth);
+    if (state.stage === 'exterior') void focusSelected(smooth);
     // Only re-run when the selection changes.
   }, [state.selectedRoomId]);
+
+  // Approach: settle on the façade, glide to the balcony edge at eye height, then fade for the cut inside.
+  useEffect(() => {
+    const controls = controlsRef.current;
+    const id = selectedRef.current;
+    if (state.stage !== 'approach' || !controls || !id) return;
+    let cancelled = false;
+    const { p, eye, nx, nz, rx, rz } = facade(id);
+    controls.enabled = false;
+    controls.minDistance = 1;
+    void import('./room/RoomScene'); // warm the room chunk while the camera moves
+
+    // Beats are time-boxed (about 3 s in total) so the walk-in stays brief; Skip ends it at any point.
+    void (async () => {
+      controls.smoothTime = 0.45;
+      await beat(focusSelected(true), 1100);
+      if (cancelled) return;
+      controls.smoothTime = 0.5;
+      const out = BALCONY_DEPTH + 2.2;
+      await beat(controls.setLookAt(
+        p[0] + nx * out + rx * 0.6,
+        eye,
+        p[2] + nz * out + rz * 0.6,
+        p[0] - nx * 4,
+        eye - 0.2,
+        p[2] - nz * 4,
+        true,
+      ), 1300);
+      if (cancelled) return;
+      await fadeScene(1, 350);
+      if (!cancelled) dispatch({ type: 'approachDone' });
+    })();
+
+    return () => {
+      cancelled = true;
+      controls.enabled = true;
+      controls.minDistance = MIN_ORBIT_DISTANCE;
+      controls.smoothTime = 0.6;
+    };
+  }, [state.stage]);
 
   useEffect(() => {
     cameraApi.current = {
@@ -55,7 +113,7 @@ export function CameraRig() {
         if (controls) void controls.dollyTo(controls.distance * factor, smooth);
       },
       reset: () => void controlsRef.current?.reset(smooth),
-      focusSelected: () => focusSelected(smooth),
+      focusSelected: () => void focusSelected(smooth),
     };
     return () => {
       cameraApi.current = null;
@@ -66,7 +124,7 @@ export function CameraRig() {
     <CameraControls
       ref={controlsRef}
       makeDefault
-      minDistance={20}
+      minDistance={MIN_ORBIT_DISTANCE}
       maxDistance={420}
       minPolarAngle={0.15}
       maxPolarAngle={Math.PI / 2 - 0.04}

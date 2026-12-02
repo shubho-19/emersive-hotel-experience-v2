@@ -260,23 +260,23 @@ p {
   border-top: 1px solid var(--color-border);
 }
 
-.room-details dl {
+.room-facts {
   display: grid;
   gap: var(--space-2);
   margin: 0;
 }
 
-.room-details dl div {
+.room-facts div {
   display: flex;
   justify-content: space-between;
   gap: var(--space-4);
 }
 
-.room-details dt {
+.room-facts dt {
   color: var(--color-text-muted);
 }
 
-.room-details dd {
+.room-facts dd {
   margin: 0;
 }
 
@@ -304,7 +304,8 @@ p {
   gap: var(--space-2);
 }
 
-.view-controls button {
+.view-controls button,
+.panel button {
   min-height: 44px;
   padding: var(--space-2) var(--space-3);
   font: inherit;
@@ -317,7 +318,8 @@ p {
   transition: border-color var(--duration-fast) var(--ease-out);
 }
 
-.view-controls button:hover:not(:disabled) {
+.view-controls button:hover:not(:disabled),
+.panel button:hover:not(:disabled) {
   border-color: var(--color-text-muted);
 }
 
@@ -326,7 +328,8 @@ p {
   cursor: not-allowed;
 }
 
-.view-controls button[aria-pressed='true'] {
+.view-controls button[aria-pressed='true'],
+.panel button[aria-pressed='true'] {
   border-color: var(--color-accent);
   color: var(--color-accent-strong);
 }
@@ -428,4 +431,72 @@ p {
   *::after {
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Header scrim keeps the brand and demo note legible over bright parts of the scene. */
+.site-header {
+  right: 0;
+  background: linear-gradient(to bottom, rgb(10 12 16 / 0.7), rgb(10 12 16 / 0));
+  padding-bottom: var(--space-8);
+}
+
+@media (min-width: 768px) {
+  .site-header {
+    right: var(--panel-width);
+  }
+}
+
+/* Panel actions */
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.panel .button-primary {
+  justify-self: start;
+  color: var(--color-bg);
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  font-weight: 600;
+}
+
+.panel .button-primary:hover:not(:disabled) {
+  background: var(--color-accent-strong);
+  border-color: var(--color-accent-strong);
+}
+
+.panel .button-quiet {
+  align-self: flex-start;
+  background: transparent;
+}
+
+.room-views {
+  display: grid;
+  gap: var(--space-3);
+}
+
+#panel-heading:focus {
+  outline: none;
+}
+
+/* Cut to black between the façade and the room. */
+.scene-fade {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-3);
+  background: #050608;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.scene-fade progress {
+  width: 8rem;
+  accent-color: var(--color-accent);
 }

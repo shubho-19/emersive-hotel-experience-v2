@@ -1,17 +1,19 @@
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { Canvas } from '@react-three/fiber';
-import { useApp } from '../state/appState';
+import { sceneFor, useApp } from '../state/appState';
 import { maxPixelRatio } from '../lib/webgl';
+import { Surroundings } from './Surroundings';
 import { Tower } from './Tower';
 import { FacadeWindows } from './FacadeWindows';
 import { VacantRooms } from './VacantRooms';
 import { CameraRig } from './CameraRig';
 
-const SKY = '#1d2432';
+/** Interiors load only when a visitor enters a room. */
+const RoomScene = lazy(() => import('./room/RoomScene'));
 
-/** Loaded lazily so three.js stays out of the initial bundle. */
-export default function ExteriorCanvas() {
-  const { dispatch } = useApp();
+/** Loaded lazily so three.js stays out of the initial bundle. One canvas hosts one scene at a time. */
+export default function SceneCanvas() {
+  const { state, dispatch } = useApp();
   // Aborted on unmount, so the deliberate context release when leaving 3D isn't reported as a loss.
   const listeners = useRef(new AbortController());
   useEffect(() => {
@@ -20,13 +22,15 @@ export default function ExteriorCanvas() {
     return () => controller.abort();
   }, []);
 
+  const scene = sceneFor(state.stage);
+
   return (
     <Canvas
       className="tower-canvas"
       aria-hidden="true"
       frameloop="demand"
       dpr={[1, maxPixelRatio()]}
-      camera={{ fov: 35, near: 1, far: 2000, position: [150, 70, 215] }}
+      camera={{ fov: 35, near: 1, far: 3000, position: [150, 70, 215] }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       onCreated={({ gl }) => {
         gl.domElement.addEventListener(
@@ -44,14 +48,21 @@ export default function ExteriorCanvas() {
         dispatch({ type: 'setWebgl', status: 'ready' });
       }}
     >
-      <color attach="background" args={[SKY]} />
-      <fog attach="fog" args={[SKY, 320, 900]} />
-      <hemisphereLight args={['#aebfd4', '#2a2825', 1.2]} />
-      <directionalLight position={[-120, 90, 80]} intensity={1.8} color="#ffd6ad" />
-      <Tower />
-      <FacadeWindows />
-      <VacantRooms />
-      <CameraRig />
+      <Surroundings />
+      {scene === 'exterior' ? (
+        <>
+          <Tower />
+          <FacadeWindows />
+          <VacantRooms />
+          <CameraRig />
+        </>
+      ) : (
+        state.selectedRoomId && (
+          <Suspense fallback={null}>
+            <RoomScene id={state.selectedRoomId} />
+          </Suspense>
+        )
+      )}
     </Canvas>
   );
 }

@@ -10,6 +10,12 @@ export const FLOOR_HEIGHT = 3.4;
 export const BAY_WIDTH = 7.5;
 export const TOWER_HEIGHT = FLOORS * FLOOR_HEIGHT;
 export const CROWN_HEIGHT = 4.5;
+/** Every floor has a continuous balcony band with a glass balustrade. */
+export const BALCONY_DEPTH = 1.8;
+export const SLAB_THICKNESS = 0.3;
+export const RAILING_HEIGHT = 1.1;
+/** Floor-to-ceiling glazing inside each bay. */
+export const GLAZING = { width: BAY_WIDTH - 0.5, height: FLOOR_HEIGHT - SLAB_THICKNESS - 0.15 } as const;
 
 /**
  * Assumption (recorded in CLAUDE.md): 10 rooms per floor, one bay each.
@@ -71,3 +77,9 @@ export function roomSlot(floor: number, roomIndex: number): RoomSlot {
 }
 
 export const TOWER_CENTRE: Vec3 = [0, TOWER_HEIGHT / 2, 0];
+
+/** Room-local frame: origin on the façade line at floor level, +Z outward (balcony), X along the façade. */
+export function roomFrame(floor: number, roomIndex: number): { origin: Vec3; rotationY: number } {
+  const slot = roomSlot(floor, roomIndex);
+  return { origin: [slot.position[0], (floor - 1) * FLOOR_HEIGHT, slot.position[2]], rotationY: slot.rotationY };
+}

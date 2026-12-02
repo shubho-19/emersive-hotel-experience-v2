@@ -3,3 +3,7 @@ dist/
 *.local
 .DS_Store
 .claude/settings.local.json
+test-results/
+playwright-report/
+.env
+.env.*

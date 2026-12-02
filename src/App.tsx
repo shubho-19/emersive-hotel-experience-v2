@@ -43,7 +43,6 @@ export function App() {
       </a>
       <header className="site-header">
         <p className="brand">{HOTEL_NAME}</p>
-        <p className="demo-note">Demonstration only. No reservation is made.</p>
       </header>
 
       <main className="layout">
@@ -58,17 +57,10 @@ export function App() {
           </p>
           <div className="stage-view">
             {use3d ? (
-              <>
-                <Suspense fallback={<StaticTower message="Loading the 3D view…" />}>
+              <Suspense fallback={<StaticTower message="Loading the 3D view…" />}>
                   {/* Unmounted on context loss, so "Try again" always gets a fresh renderer. */}
                   <SceneCanvas />
                 </Suspense>
-                {/* Black cut between the façade and the room; transparent the rest of the time. */}
-                <div id="scene-fade" className="scene-fade" aria-hidden="true">
-                  <p>Preparing room {state.selectedRoomId}…</p>
-                  <progress />
-                </div>
-              </>
             ) : (
               <StaticTower message={fallbackMessage(state)} />
             )}

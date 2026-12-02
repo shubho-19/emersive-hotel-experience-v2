@@ -66,6 +66,19 @@ If the existing project direction is deliberately kept on Vite, retain Vite rath
 
 **Recorded decision (Phase 2, approved 2026-12-02):** The room walkthrough uses camera-controls transitions (time-boxed beats plus a fade cut through the glazing), not GSAP, so no animation dependency was added. One canvas mounts one scene at a time (`sceneFor` in `src/state/appState.tsx`), so only one camera controller exists. Room interiors, balconies and the surrounding city are procedural three.js geometry until licensed Blender GLB assets replace them. Playwright journey tests live in `tests/`.
 
+**Recorded decision (visual upgrade, 2026-12-02):**
+- **Atmosphere:** shader-based, with no new rendering library:
+  - a drifting cloud deck inside the sky dome
+  - a depth-fade haze ring that follows the camera
+  - exponential fog in the same horizon colour
+- **Background motion (clouds and traffic):**
+  - runs from `src/scene/ambient.ts` at up to 30 fps
+  - pauses with the visible "Pause background motion" control (WCAG 2.2.2)
+  - is off under reduced motion
+  - the canvas still renders on demand, so with motion paused, nothing renders while the scene is still
+- **Interior:** chairs and tables are CC0 Poly Haven GLBs (meshopt + WebP, registered in `ASSETS.md`), loaded only for the entered room and preloaded during the approach. The shell, bed, sofa and joinery stay procedural.
+- **Controls:** scene controls are map-style floating groups in `src/ui/ViewControls.tsx`.
+
 ### Experience, motion, performance, and access
 
 - Keep the interface minimal, premium, cinematic, and grounded in realistic architecture and interiors. Favor believable scale, material response, lighting, and considered composition over decorative effects.

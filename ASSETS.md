@@ -4,7 +4,24 @@ Record the source and licence for every external model, texture, font, or sound 
 
 | Asset | Type | Source | Licence | Used in | Added |
 | --- | --- | --- | --- | --- | --- |
-| _None yet_ | | | | | |
+| Mid Century Lounge Chair (`public/models/mid_century_lounge_chair.glb`, 122 KB) | glTF model | [Poly Haven](https://polyhaven.com/a/mid_century_lounge_chair), by Kuutti Siitonen | [CC0 1.0](https://polyhaven.com/license) | Premium King and Executive Suite lounges | 2026-12-02 |
+| Arm Chair 01 (`public/models/ArmChair_01.glb`, 143 KB) | glTF model | [Poly Haven](https://polyhaven.com/a/ArmChair_01), by Kirill Sannikov | [CC0 1.0](https://polyhaven.com/license) | Deluxe King reading corner | 2026-12-02 |
+| Coffee Table Round 01 (`public/models/coffee_table_round_01.glb`, 88 KB) | glTF model | [Poly Haven](https://polyhaven.com/a/coffee_table_round_01), by Ulan Cabanilla | [CC0 1.0](https://polyhaven.com/license) | Lounge tables in all three rooms | 2026-12-02 |
+
+## Visual upgrade notes (2026-12-02)
+
+- The three models above were downloaded at 1k from the Poly Haven API (`api.polyhaven.com/files/<id>`), then compressed once with `npx @gltf-transform/cli@4 optimize <in> <out> --compress meshopt --texture-compress webp --texture-size 512`. Each went from 1.56–2.09 MB down to 88–143 KB. gltf-transform is a one-off authoring tool, not a project dependency.
+- Poly Haven publishes every asset under CC0, so attribution is not required. The authors are credited above anyway.
+- Considered and not used:
+  - Poly Haven's sofas, which are all period pieces that don't suit the brief, so the suite sofa is procedural.
+  - Its rustic side tables.
+  - Kenney's CC0 car kit. Cars are seen from 25 m or further, so procedural low-poly cars look the same and cost nothing to download.
+- Generated in code, with nothing to licence:
+  - the cloud deck and horizon haze (shaders)
+  - street lamps, roads and traffic
+  - the oak floor boards (a floor shader)
+  - curtains, bed, headboard, sofa, desk and storage
+- Map-control icons are inline SVG paths drawn for this project. No icon package or font is used.
 
 ## Phase 2 notes
 

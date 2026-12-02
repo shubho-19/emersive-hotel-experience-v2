@@ -1,13 +1,68 @@
-import type { KeyboardEvent } from 'react';
-import { shows3d, useApp } from '../state/appState';
+import type { KeyboardEvent, ReactNode } from 'react';
+import { shows3d, useApp, type CameraApi } from '../state/appState';
+import { useReducedMotion } from '../lib/useReducedMotion';
 
 const STEP = Math.PI / 8;
 
+/** Line icons drawn inline (one set, 18 px, 1.5 stroke) so no icon font or package is needed. */
+const ICONS: Record<string, ReactNode> = {
+  locate: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
+    </>
+  ),
+  plus: <path d="M12 5v14M5 12h14" />,
+  minus: <path d="M5 12h14" />,
+  left: (
+    <>
+      <path d="M4 12a8 8 0 1 0 2.3-5.6" />
+      <path d="M4 4v4h4" />
+    </>
+  ),
+  right: (
+    <>
+      <path d="M20 12a8 8 0 1 1-2.3-5.6" />
+      <path d="M20 4v4h-4" />
+    </>
+  ),
+  reset: (
+    <>
+      <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+    </>
+  ),
+  pause: <path d="M9 5v14M15 5v14" />,
+  play: <path d="M8 5l11 7-11 7z" />,
+};
+
+function Icon({ name }: { name: keyof typeof ICONS }) {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+      {ICONS[name]}
+    </svg>
+  );
+}
+
+/** An icon-only control: its accessible name is also shown as a tooltip on hover and keyboard focus. */
+function IconButton({ label, icon, onClick, pressed }: { label: string; icon: string; onClick: () => void; pressed?: boolean }) {
+  return (
+    <button type="button" className="map-button" aria-label={label} aria-pressed={pressed} data-tip={label} onClick={onClick}>
+      <Icon name={icon} />
+    </button>
+  );
+}
+
+/**
+ * Floating scene controls, grouped like a map: camera tools on the right (locate, zoom, rotate, reset),
+ * the view mode and background motion on the left. Every control is a real button with an accessible name.
+ */
 export function ViewControls() {
   const { state, dispatch, cameraApi } = useApp();
+  const reducedMotion = useReducedMotion();
   const live3d = shows3d(state) && state.webgl === 'ready';
+  const exploring = live3d && (state.stage === 'exterior' || state.stage === 'room');
 
-  const camera = (fn: (api: NonNullable<typeof cameraApi.current>) => void) => () => {
+  const camera = (fn: (api: CameraApi) => void) => () => {
     if (cameraApi.current) fn(cameraApi.current);
   };
 
@@ -30,49 +85,85 @@ export function ViewControls() {
     }
   }
 
+  const inRoom = state.stage === 'room';
+
   return (
-    <div className="view-controls">
-      {live3d && state.stage === 'exterior' && (
-        <div role="group" aria-label="3D view controls" aria-describedby="view-keys" onKeyDown={onKeyDown}>
-          <button type="button" aria-label="Rotate left" onClick={camera((api) => api.rotate(-STEP, 0))}>Left</button>
-          <button type="button" aria-label="Rotate right" onClick={camera((api) => api.rotate(STEP, 0))}>Right</button>
-          <button type="button" aria-label="Zoom in" onClick={camera((api) => api.zoom(0.8))}>In</button>
-          <button type="button" aria-label="Zoom out" onClick={camera((api) => api.zoom(1.25))}>Out</button>
-          {state.selectedRoomId && (
-            <button type="button" onClick={camera((api) => api.focusSelected())}>
-              Show room {state.selectedRoomId}
-            </button>
+    <div className="map-controls">
+      {exploring && (
+        <div
+          className="map-stack map-stack--camera"
+          role="group"
+          aria-label={inRoom ? 'Look around' : 'Camera'}
+          aria-describedby="view-keys"
+          onKeyDown={onKeyDown}
+        >
+          {!inRoom && state.selectedRoomId && (
+            <IconButton
+              label={`Show room ${state.selectedRoomId}`}
+              icon="locate"
+              onClick={camera((api) => api.focusSelected())}
+            />
           )}
-          <button type="button" onClick={camera((api) => api.reset())}>Reset</button>
+          {!inRoom && (
+            <div className="map-group" role="group" aria-label="Zoom">
+              <IconButton label="Zoom in" icon="plus" onClick={camera((api) => api.zoom(0.8))} />
+              <IconButton label="Zoom out" icon="minus" onClick={camera((api) => api.zoom(1.25))} />
+            </div>
+          )}
+          <div className="map-group" role="group" aria-label={inRoom ? 'Turn' : 'Rotate'}>
+            <IconButton
+              label={inRoom ? 'Look left' : 'Rotate left'}
+              icon="left"
+              onClick={camera((api) => api.rotate(-STEP, 0))}
+            />
+            <IconButton
+              label={inRoom ? 'Look right' : 'Rotate right'}
+              icon="right"
+              onClick={camera((api) => api.rotate(STEP, 0))}
+            />
+          </div>
+          <IconButton label="Reset view" icon="reset" onClick={camera((api) => api.reset())} />
           <p id="view-keys" className="visually-hidden">
-            When a control has focus, arrow keys rotate and tilt, plus and minus zoom.
-          </p>
-        </div>
-      )}
-      {live3d && state.stage === 'room' && (
-        <div role="group" aria-label="Look around" aria-describedby="view-keys" onKeyDown={onKeyDown}>
-          <button type="button" onClick={camera((api) => api.rotate(-STEP, 0))}>Look left</button>
-          <button type="button" onClick={camera((api) => api.rotate(STEP, 0))}>Look right</button>
-          <button type="button" onClick={camera((api) => api.reset())}>Reset</button>
-          <p id="view-keys" className="visually-hidden">
-            When a control has focus, arrow keys look left, right, up and down.
+            {inRoom
+              ? 'When a control has focus, arrow keys look left, right, up and down.'
+              : 'When a control has focus, arrow keys rotate and tilt, plus and minus zoom.'}
           </p>
         </div>
       )}
 
-      {state.webgl === 'lost' ? (
-        <button type="button" onClick={() => dispatch({ type: 'setWebgl', status: 'pending' })}>
-          Try the 3D view again
-        </button>
-      ) : state.webgl !== 'unsupported' ? (
-        <button
-          type="button"
-          aria-pressed={state.viewMode === 'static'}
-          onClick={() => dispatch({ type: 'setViewMode', mode: state.viewMode === 'static' ? '3d' : 'static' })}
-        >
-          Simplified view
-        </button>
-      ) : null}
+      <div className="map-stack map-stack--view">
+        {state.webgl === 'lost' ? (
+          <button type="button" className="map-pill" onClick={() => dispatch({ type: 'setWebgl', status: 'pending' })}>
+            Try the 3D view again
+          </button>
+        ) : state.webgl !== 'unsupported' ? (
+          <div className="map-group map-group--row" role="group" aria-label="View mode">
+            <button
+              type="button"
+              className="map-segment"
+              aria-pressed={state.viewMode === '3d'}
+              onClick={() => state.viewMode !== '3d' && dispatch({ type: 'setViewMode', mode: '3d' })}
+            >
+              3D
+            </button>
+            <button
+              type="button"
+              className="map-segment"
+              aria-pressed={state.viewMode === 'static'}
+              onClick={() => state.viewMode !== 'static' && dispatch({ type: 'setViewMode', mode: 'static' })}
+            >
+              Simplified
+            </button>
+          </div>
+        ) : null}
+        {live3d && !reducedMotion && (
+          <IconButton
+            label={state.motion ? 'Pause background motion' : 'Play background motion'}
+            icon={state.motion ? 'pause' : 'play'}
+            onClick={() => dispatch({ type: 'setMotion', on: !state.motion })}
+          />
+        )}
+      </div>
     </div>
   );
 }

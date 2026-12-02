@@ -25,7 +25,7 @@ The three vacant rooms live in [`src/data/rooms.ts`](src/data/rooms.ts), the sin
 
 ## Stack
 
-Vite, strict TypeScript, React 19, three.js through React Three Fiber, and selected Drei helpers (CameraControls, Environment, RoundedBox, Html). Playwright runs the end-to-end checks. There is no backend.
+Vite, strict TypeScript, React 19, three.js through React Three Fiber, and selected Drei helpers (CameraControls, Environment, RoundedBox, Html, useGLTF, useProgress). Playwright runs the end-to-end checks. There is no backend.
 
 ## Getting started
 
@@ -60,14 +60,19 @@ tests/         Playwright journey tests
 
 ## Accessibility and motion
 
+- Scene controls float at the edges of the scene in map-style groups:
+  - **Right:** show the selected room, zoom +/−, rotate left/right, and reset.
+  - **Left:** the 3D/Simplified view switch and a pause button for background motion.
+  - Every control is a real button with a name, a 44 px target and a visible focus ring. Icon buttons also show their name on hover or focus.
 - Every 3D action has an HTML equivalent: radio buttons for rooms, buttons for orbit, zoom, look-around and viewpoints, and arrow keys on the view controls.
+- Drifting clouds and street traffic can be paused at any time, and are off when `prefers-reduced-motion` is set.
 - Focus moves to the new panel heading at each stage, and changes are announced through a live region.
 - `prefers-reduced-motion` replaces camera flights with instant cuts.
 - If WebGL is unavailable or lost, or the visitor chooses **Simplified view**, a static drawing of the tower replaces the canvas and the whole journey still works.
 
 ## Performance
 
-The 3D code loads separately from the initial page, and the room interior loads only when a room is entered. Frames render only while something moves. Repeated tower parts and the city are instanced, and the pixel ratio is capped. Measured in development: about 29 draw calls on the exterior and 44 in a room.
+The 3D code loads separately from the initial page, and the room interior (with its 88–143 KB furniture models) loads only when a room is entered, preloading during the approach. Frames render only while something moves. Background motion is capped at 30 fps, and with it paused or reduced, the canvas stops rendering. Repeated tower parts, the city, street lamps and traffic are instanced (the traffic is two draw calls), and the pixel ratio is capped. Haze and clouds are drawn in shaders rather than volumetrically. Measured in development: about 34 draw calls on the exterior.
 
 ## Deployment
 
@@ -75,7 +80,7 @@ Each push to `main` runs [`.github/workflows/deploy.yml`](.github/workflows/depl
 
 ## Assets and licences
 
-All geometry, materials and lighting are generated in code. No external models, textures, fonts or sounds are used. See [`ASSETS.md`](ASSETS.md).
+Three CC0 furniture models from Poly Haven are used in the rooms, compressed to meshopt GLBs with WebP textures in `public/models/`. Everything else (the tower, city, sky, haze, traffic, room shell, bed and sofa) is generated in code. No fonts or sounds. Sources and licences are in [`ASSETS.md`](ASSETS.md).
 
 ## Working with Claude Code
 

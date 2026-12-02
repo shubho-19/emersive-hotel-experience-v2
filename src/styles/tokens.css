@@ -9,6 +9,9 @@
   --color-accent: #c9a46a;
   --color-accent-strong: #e2c48f;
   --color-sky: #1d2432;
+  /* Floating scene controls: a near-opaque surface and a hairline, so they stay legible over any part of the scene. */
+  --control-surface: rgb(24 27 32 / 0.92);
+  --control-border: rgb(236 232 225 / 0.09);
 
   /* Type: system stack (no font assets in Phase 1). */
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;

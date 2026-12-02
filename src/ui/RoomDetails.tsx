@@ -11,6 +11,7 @@ export function RoomDetails() {
       <section className="room-details" aria-labelledby="details-heading">
         <h2 id="details-heading">Room details</h2>
         <p className="hint">Choose a room from the list or the tower to see its details.</p>
+        <p className="hint">Booking on this site is a demonstration. No reservation is made.</p>
       </section>
     );
   }

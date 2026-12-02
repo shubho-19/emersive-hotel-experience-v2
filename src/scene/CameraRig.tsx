@@ -74,7 +74,8 @@ export function CameraRig() {
     const { p, eye, nx, nz, rx, rz } = facade(id);
     controls.enabled = false;
     controls.minDistance = 1;
-    void import('./room/RoomScene'); // warm the room chunk while the camera moves
+    // Warm the room's code and furniture while the camera moves.
+    void import('./room/RoomScene').then((room) => room.preloadRoom(id));
 
     // Beats are time-boxed (about 3 s in total) so the walk-in stays brief; Skip ends it at any point.
     void (async () => {

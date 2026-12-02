@@ -9,6 +9,11 @@ All requested skills are installed project-locally under `.claude/skills/`. Exis
 - Animation: `animate`, `choreograph`, `review-animations`, `animation-performance`, `remove-animations`
 - React/frontend: `vercel-react-best-practices`, `web-design-guidelines`, `vercel-react-view-transitions`, `vercel-composition-patterns`
 - Engineering discipline: `ponytail`
+- UI polish: `unslop` (added 2026-12-02)
+  - Source: [heydamir/unslop](https://github.com/heydamir/unslop) at commit `620163e`, by Damir Sokolovsky, licensed CC BY 4.0. Keep this credit.
+  - Copied: `SKILL.md` and the Markdown references only.
+  - Left out: its example images (`references/refs/*.webp`) and its Node helper scripts (`snapshot.mjs`, `story.mjs`), so the links in `references/refs.md` point to images that aren't present.
+  - The lock file's `computedHash` for this skill is the SHA-256 of `SKILL.md`.
 
 Claude should use these selectively as routed in the project root `CLAUDE.md`. The project brief and project-specific 3D skills take precedence when external skill guidance conflicts with this hotel's intentionally cinematic 3D experience.
 

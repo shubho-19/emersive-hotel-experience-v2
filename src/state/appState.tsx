@@ -17,6 +17,8 @@ export interface AppState {
   roomView: RoomView;
   webgl: WebglStatus;
   viewMode: ViewMode;
+  /** Background motion (clouds, traffic). Visitors can pause it; reduced motion keeps it off regardless. */
+  motion: boolean;
   announcement: string;
 }
 
@@ -29,7 +31,8 @@ export type Action =
   | { type: 'exitRoom' }
   | { type: 'setRoomView'; view: RoomView }
   | { type: 'setWebgl'; status: WebglStatus }
-  | { type: 'setViewMode'; mode: ViewMode };
+  | { type: 'setViewMode'; mode: ViewMode }
+  | { type: 'setMotion'; on: boolean };
 
 const VACANT_IDS = new Set<string>(ROOMS.map((r) => r.id));
 
@@ -89,6 +92,8 @@ export function reducer(state: AppState, action: Action): AppState {
         viewMode: action.mode,
         announcement: action.mode === 'static' ? 'Simplified view on.' : '3D view on.',
       };
+    case 'setMotion':
+      return { ...state, motion: action.on, announcement: action.on ? 'Background motion on.' : 'Background motion paused.' };
   }
 }
 
@@ -115,6 +120,7 @@ export function AppProvider({ initialWebgl, children }: { initialWebgl: WebglSta
     roomView: 'overview',
     webgl: initialWebgl,
     viewMode: '3d',
+    motion: true,
     announcement: '',
   });
   const cameraApi = useRef<CameraApi | null>(null);

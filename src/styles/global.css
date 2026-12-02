@@ -92,11 +92,6 @@ p {
   letter-spacing: 0.02em;
 }
 
-.demo-note {
-  font-size: var(--text-sm);
-  color: var(--color-text-muted);
-}
-
 /* Layout: stage beside the panel on wide screens, stacked on narrow ones. */
 .layout {
   display: grid;
@@ -146,15 +141,9 @@ p {
     height: auto;
   }
 
-  /* On phones the controls sit below the tower instead of covering it. */
+  /* On phones the scene takes the top of the page; its compact controls float over its edges. */
   .stage {
-    display: grid;
-    grid-template-rows: 55dvh auto;
-  }
-
-  .stage-view {
-    position: relative;
-    inset: auto;
+    height: 58dvh;
   }
 
   .panel {
@@ -280,31 +269,6 @@ p {
   margin: 0;
 }
 
-/* View controls overlay the bottom of the stage. */
-.view-controls {
-  position: absolute;
-  left: var(--space-4);
-  right: var(--space-4);
-  bottom: var(--space-4);
-  z-index: 10;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  pointer-events: none;
-}
-
-.view-controls > *,
-.view-controls [role='group'] {
-  pointer-events: auto;
-}
-
-.view-controls [role='group'] {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.view-controls button,
 .panel button {
   min-height: 44px;
   padding: var(--space-2) var(--space-3);
@@ -318,17 +282,10 @@ p {
   transition: border-color var(--duration-fast) var(--ease-out);
 }
 
-.view-controls button:hover:not(:disabled),
 .panel button:hover:not(:disabled) {
   border-color: var(--color-text-muted);
 }
 
-.view-controls button:disabled {
-  color: var(--color-text-muted);
-  cursor: not-allowed;
-}
-
-.view-controls button[aria-pressed='true'],
 .panel button[aria-pressed='true'] {
   border-color: var(--color-accent);
   color: var(--color-accent-strong);
@@ -413,13 +370,7 @@ p {
   font-weight: 700;
 }
 
-/* Phones: controls sit below the tower instead of covering it. */
 @media (max-width: 767px) {
-  .view-controls {
-    position: static;
-    padding: var(--space-3) var(--space-4) var(--space-4);
-  }
-
   .static-tower {
     padding-bottom: var(--space-4);
   }
@@ -499,4 +450,196 @@ p {
 .scene-fade progress {
   width: 8rem;
   accent-color: var(--color-accent);
+}
+
+/* Map-style scene controls: compact floating groups at the edges of the scene. */
+.map-controls {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.map-stack {
+  position: absolute;
+  bottom: var(--space-4);
+  display: flex;
+  gap: var(--space-2);
+  pointer-events: auto;
+}
+
+.map-stack--camera {
+  right: var(--space-4);
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.map-stack--view {
+  left: var(--space-4);
+  align-items: flex-end;
+}
+
+.map-group {
+  display: flex;
+  flex-direction: column;
+  background: var(--control-surface);
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+}
+
+.map-group--row {
+  flex-direction: row;
+}
+
+.map-group > * + * {
+  border-top: 1px solid var(--control-border);
+}
+
+.map-group--row > * + * {
+  border-top: 0;
+  border-left: 1px solid var(--control-border);
+}
+
+.map-button,
+.map-segment,
+.map-pill {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  background: var(--control-surface);
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition:
+    color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+
+.map-group .map-button,
+.map-group .map-segment {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.map-segment,
+.map-pill {
+  padding: 0 var(--space-4);
+}
+
+.map-button svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.map-button:hover,
+.map-segment:hover,
+.map-pill:hover {
+  color: var(--color-text);
+}
+
+.map-button:active {
+  background-color: rgb(236 232 225 / 0.06);
+}
+
+.map-segment[aria-pressed='true'] {
+  color: var(--color-accent-strong);
+  background: rgb(201 164 106 / 0.14);
+}
+
+.map-button:focus-visible,
+.map-segment:focus-visible,
+.map-pill:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--color-accent-strong);
+  outline-offset: 2px;
+}
+
+/* Icon buttons show their name beside them on hover and keyboard focus. */
+.map-button::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: 50%;
+  padding: var(--space-1) var(--space-2);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--control-border);
+  border-radius: 4px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.map-stack--camera .map-button::after {
+  right: calc(100% + var(--space-3));
+}
+
+.map-stack--view .map-button::after {
+  left: calc(100% + var(--space-3));
+}
+
+.map-button:focus-visible::after {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .map-button:hover::after {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 767px) {
+  .map-stack {
+    bottom: var(--space-3);
+  }
+
+  .map-stack--camera {
+    right: var(--space-3);
+    flex-direction: row;
+  }
+
+  .map-stack--camera .map-group {
+    flex-direction: row;
+  }
+
+  .map-stack--camera .map-group > * + * {
+    border-top: 0;
+    border-left: 1px solid var(--control-border);
+  }
+
+  /* The view switch moves to the top corner so the two groups never collide on a narrow screen. */
+  .map-stack--view {
+    top: var(--space-3);
+    bottom: auto;
+    right: var(--space-3);
+    left: auto;
+    flex-direction: row-reverse;
+    align-items: flex-start;
+  }
+
+  .map-stack--camera .map-button::after {
+    top: auto;
+    right: 0;
+    bottom: calc(100% + var(--space-2));
+    transform: none;
+  }
+
+  .map-stack--view .map-button::after {
+    top: calc(100% + var(--space-2));
+    left: auto;
+    right: 0;
+    transform: none;
+  }
 }
